@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de Planificación de Procesos – Sistemas Operativos</title>
+<style>
+  :root{
+    --bg:#f4f6fb; --card:#fff; --ink:#1d2433; --muted:#667085; --line:#e3e7ef;
+    --pri:#3b5bdb; --pri-soft:#e8edff; --ok:#2b8a3e; --ok-soft:#e6f6ea; --warn:#c92a2a; --warn-soft:#fdecec;
+    --radius:12px; --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45}
+  header{background:linear-gradient(120deg,#26338f,#3b5bdb 60%,#5c7cfa);color:#fff;padding:26px 20px 22px}
+  header .wrap{max-width:1200px;margin:auto}
+  header h1{margin:0 0 4px;font-size:1.6rem}
+  header p{margin:0;opacity:.88}
+  main{max-width:1200px;margin:auto;padding:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;margin-bottom:18px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .card h2{margin:0 0 12px;font-size:1.15rem;display:flex;align-items:center;gap:8px}
+  .card h3{margin:18px 0 8px;font-size:1rem}
+  .grid2{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}}
+  table{border-collapse:collapse;width:100%}
+  th,td{padding:7px 9px;text-align:center;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+  th{background:#f8f9fc;font-size:.82rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+  th small{display:block;text-transform:none;letter-spacing:0;font-weight:400}
+  tfoot td{font-weight:700;background:#f8f9fc;border-top:2px solid var(--ink)}
+  input[type=text],input[type=number],select{font:inherit;padding:6px 8px;border:1px solid #cfd5e2;border-radius:8px;background:#fff;width:100%;text-align:center}
+  input:focus,select:focus{outline:2px solid var(--pri-soft);border-color:var(--pri)}
+  input.bad{border-color:var(--warn);background:var(--warn-soft)}
+  .btn{font:inherit;border:1px solid #cfd5e2;background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+  .btn:hover{background:#f2f4f8}
+  .btn.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
+  .btn.pri:hover{background:#2f4ac0}
+  .btn.del{border:none;background:none;color:var(--warn);font-size:1.1rem;padding:2px 6px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .algos{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
+  .algo{border:2px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;background:#fff;text-align:left;font:inherit}
+  .algo b{display:block}
+  .algo span{font-size:.8rem;color:var(--muted)}
+  .algo.on{border-color:var(--pri);background:var(--pri-soft)}
+  .qbox{display:none;align-items:center;gap:8px;margin:6px 0 12px}
+  .qbox.show{display:flex}
+  .qbox input{width:90px}
+  .formulas{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .formulas div{background:#f8f9fc;border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}
+  .formulas b{font-family:var(--mono);font-size:1.05rem;display:block}
+  .formulas span{font-size:.8rem;color:var(--muted)}
+  .msg{padding:10px 12px;border-radius:8px;margin-top:10px;font-size:.92rem}
+  .msg.err{background:var(--warn-soft);color:var(--warn)}
+  .msg.info{background:var(--pri-soft);color:#26338f}
+  .tabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin-bottom:16px;flex-wrap:wrap}
+  .tab{font:inherit;background:none;border:none;padding:10px 16px;cursor:pointer;color:var(--muted);font-weight:600;border-bottom:3px solid transparent;margin-bottom:-2px}
+  .tab.on{color:var(--pri);border-bottom-color:var(--pri)}
+  .pane{display:none}.pane.on{display:block}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
+  .kpi{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fbfcff}
+  .kpi .l{font-size:.8rem;color:var(--muted)}
+  .kpi .v{font-size:1.7rem;font-weight:700}
+  .kpi .f{font-size:.75rem;color:var(--muted);font-family:var(--mono)}
+  .pchip{display:inline-block;min-width:26px;padding:1px 7px;border-radius:6px;color:#fff;font-weight:700;font-size:.85rem;text-align:center}
+  /* Gantt */
+  .gantt-wrap{overflow-x:auto;padding-bottom:4px}
+  .gantt{position:relative;height:46px;border:1px solid #cfd5e2;border-radius:6px;background:repeating-linear-gradient(45deg,#f3f4f7,#f3f4f7 6px,#eceef3 6px,#eceef3 12px);min-width:520px}
+  .seg{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;border-right:2px solid #fff;overflow:hidden;white-space:nowrap;font-size:.9rem;transition:width .25s}
+  .seg.idle{background:transparent!important;color:var(--muted);font-weight:500;font-size:.75rem}
+  .axis{position:relative;height:22px;min-width:520px;margin-top:2px}
+  .axis span{position:absolute;transform:translateX(-50%);font-size:.78rem;color:var(--muted);font-family:var(--mono)}
+  .axis span::before{content:"";position:absolute;left:50%;top:-5px;height:5px;border-left:1px solid #98a2b3}
+  .cursor{position:absolute;top:-4px;bottom:-4px;border-left:2px dashed var(--warn);z-index:3}
+  /* Procedimiento */
+  .steps{list-style:none;padding:0;margin:0;counter-reset:st}
+  .steps li{counter-increment:st;position:relative;padding:10px 12px 10px 46px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:#fff;cursor:pointer}
+  .steps li::before{content:counter(st);position:absolute;left:10px;top:10px;width:26px;height:26px;border-radius:50%;background:var(--pri-soft);color:var(--pri);font-weight:700;display:flex;align-items:center;justify-content:center;font-size:.85rem}
+  .steps li.cur{border-color:var(--pri);background:var(--pri-soft)}
+  .steps li.future{opacity:.45}
+  .steps .t{font-family:var(--mono);font-weight:700;color:var(--pri)}
+  .q{font-family:var(--mono);background:#f2f4f8;border-radius:5px;padding:0 5px}
+  .calc{font-family:var(--mono);font-size:.92rem}
+  .calc td{text-align:left}
+  .calc td:first-child{text-align:center}
+  .eq{white-space:nowrap}
+  .eq b{color:var(--pri)}
+  .player{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+  .player input[type=range]{flex:1;min-width:160px}
+  .note{font-size:.85rem;color:var(--muted)}
+  .best{background:var(--ok-soft);color:var(--ok);font-weight:700}
+  .bars{display:grid;gap:6px}
+  .bar{display:grid;grid-template-columns:130px 1fr 60px;align-items:center;gap:8px;font-size:.85rem}
+  .bar .track{background:#eef1f6;border-radius:6px;height:16px;overflow:hidden}
+  .bar .fill{height:100%;background:var(--pri);border-radius:6px}
+  .bar .fill.ok{background:var(--ok)}
+  .cmp-g{margin-bottom:14px}
+  .cmp-g h4{margin:0 0 6px;font-size:.9rem}
+  details summary{cursor:pointer;font-weight:600;color:var(--pri)}
+  footer{text-align:center;color:var(--muted);font-size:.8rem;padding:10px 0 30px}
+  @media print{
+    header{background:#26338f!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .noprint{display:none!important}
+    .pane{display:block!important;page-break-inside:avoid}
+    .card{box-shadow:none;break-inside:avoid}
+    .seg,.pchip,.fill{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    body{background:#fff}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Simulador de planificación de procesos (CPU)</h1>
+    <p>Sistemas Operativos · FIFO/FCFS · SJF · SRTF (tiempo restante más corto) · Round Robin, con resultados y procedimiento paso a paso</p>
+  </div>
+</header>
+
+<main>
+  <div class="grid2">
+    <!-- ENTRADA -->
+    <section class="card">
+      <h2>1. Datos de entrada</h2>
+      <div class="row noprint" style="margin-bottom:10px">
+        <select id="preset" style="width:auto;text-align:left">
+          <option value="">Cargar ejemplo…</option>
+          <option value="fifo">Ejercicio FIFO del cuaderno (A–E)</option>
+          <option value="sjf1">Ejercicio SJF 1 del cuaderno</option>
+          <option value="sjf2">Ejercicio SJF 2 del cuaderno</option>
+          <option value="srtf">Ejercicio SRTF del cuaderno</option>
+          <option value="pizarra">Pizarra P1–P4 (ráfagas de ejemplo)</option>
+        </select>
+        <button class="btn" id="addRow">＋ Agregar proceso</button>
+        <button class="btn" id="randomize">🎲 Aleatorio</button>
+        <button class="btn" id="clearAll">Vaciar</button>
+      </div>
+      <table id="inTable">
+        <thead><tr>
+          <th>Proceso</th>
+          <th>Tiempo de llegada<small>(Tllegada)</small></th>
+          <th>t<small>(ráfaga / tiempo de CPU)</small></th>
+          <th class="noprint"></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+      <div id="inMsg"></div>
+    </section>
+
+    <!-- ALGORITMO -->
+    <section class="card">
+      <h2>2. Algoritmo</h2>
+      <div class="algos" id="algos"></div>
+      <div class="qbox" id="qbox">
+        <label for="quantum"><b>Quantum (q):</b></label>
+        <input type="number" id="quantum" min="1" step="1" value="2">
+        <span class="note">unidades de tiempo por turno</span>
+      </div>
+      <h3>Fórmulas que se usan</h3>
+      <div class="formulas">
+        <div><b>T = Tfinal − Tllegada</b><span>Tiempo de retorno (turnaround)</span></div>
+        <div><b>W = T − t</b><span>Tiempo de espera</span></div>
+        <div><b>P = T / t</b><span>Índice de penalización</span></div>
+      </div>
+      <p class="note">Promedio de cada columna = suma de los valores ÷ cantidad de procesos.
+        En empates se elige el que llegó primero; si llegaron juntos, el que está más arriba en la tabla.</p>
+      <div class="row noprint" style="margin-top:12px">
+        <button class="btn pri" id="run">▶ Calcular</button>
+        <button class="btn" onclick="window.print()">🖨 Imprimir / Guardar PDF</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- SALIDA -->
+  <section class="card" id="out" style="display:none">
+    <div class="tabs noprint">
+      <button class="tab on" data-pane="res">📊 Resultados</button>
+      <button class="tab" data-pane="proc">🧮 Procedimiento</button>
+      <button class="tab" data-pane="cmp">⚖️ Comparar algoritmos</button>
+    </div>
+    <div class="pane on" id="pane-res"></div>
+    <div class="pane" id="pane-proc"></div>
+    <div class="pane" id="pane-cmp"></div>
+  </section>
+</main>
+<footer>Simulador de planificación de procesos · Sistemas Operativos</footer>
+
+<script>
+/* ===================== Utilidades ===================== */
+const COLORS=['#3b5bdb','#e8590c','#2b8a3e','#c2255c','#7048e8','#0c8599','#d9480f','#5c940d','#a61e4d','#1971c2','#862e9c','#e67700'];
+const ALGOS={
+  fcfs:{name:'FIFO / FCFS',full:'FIFO – First In, First Out (FCFS)',desc:'Primero en llegar, primero en ser atendido. No apropiativo.'},
+  sjf:{name:'SJF',full:'SJF – Trabajo (tiempo) más corto primero',desc:'Elige el de menor t entre los que ya llegaron. No apropiativo.'},
+  srtf:{name:'SRTF',full:'SRTF – Tiempo restante más corto',desc:'SJF apropiativo: si llega uno con menor tiempo restante, expulsa al actual.'},
+  rr:{name:'Round Robin',full:'RR – Round Robin (turno rotatorio)',desc:'Cada proceso usa la CPU como máximo q unidades y vuelve a la cola.'}
+};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rnd=x=>Math.round(x*1e6)/1e6;
+const fmt=x=>{const r=Math.round(x*100)/100;return (Object.is(r,-0)?0:r).toString().replace('.',',');};
+const chip=p=>`<span class="pchip" style="background:${COLORS[p.i%COLORS.length]}">${esc(p.n)}</span>`;
+const qList=arr=>arr.length?`<span class="q">[ ${arr.map(p=>esc(p.n)).join(', ')} ]</span>`:'<span class="q">[ vacía ]</span>';
+
+const PRESETS={
+  fifo:{algo:'fcfs',rows:[['A',0,3],['B',1,5],['C',3,2],['D',9,5],['E',12,5]]},
+  sjf1:{algo:'sjf',rows:[['A',0,3],['B',1,5],['C',3,2],['D',9,5],['E',12,5]]},
+  sjf2:{algo:'sjf',rows:[['A',0,7],['B',1,2],['C',2,4],['D',5,6],['E',10,3]]},
+  srtf:{algo:'srtf',rows:[['A',0,2],['B',1,5],['C',3,2],['D',9,4],['E',10,2]]},
+  pizarra:{algo:'rr',q:2,rows:[['P1',0,5],['P2',2,3],['P3',3,6],['P4',5,2]]}
+};
+
+/* ===================== Estado ===================== */
+let state=(()=>{try{return JSON.parse(localStorage.getItem('planif-state')||'null')}catch(e){return null}})()||{algo:'fcfs',q:2,rows:PRESETS.fifo.rows.map(r=>({n:r[0],a:r[1],t:r[2]}))};
+const save=()=>{try{localStorage.setItem('planif-state',JSON.stringify(state))}catch(e){}};
+
+/* ===================== Tabla de entrada ===================== */
+const tbody=document.querySelector('#inTable tbody');
+function renderInput(){
+  tbody.innerHTML=state.rows.map((r,i)=>`<tr>
+    <td><input type="text" data-i="${i}" data-k="n" value="${esc(r.n)}"></td>
+    <td><input type="number" min="0" step="any" data-i="${i}" data-k="a" value="${r.a}"></td>
+    <td><input type="number" min="0" step="any" data-i="${i}" data-k="t" value="${r.t}"></td>
+    <td class="noprint"><button class="btn del" title="Eliminar" data-del="${i}">✕</button></td></tr>`).join('');
+}
+tbody.addEventListener('input',e=>{
+  const el=e.target;if(!el.dataset.k)return;
+  const r=state.rows[+el.dataset.i];
+  r[el.dataset.k]=el.dataset.k==='n'?el.value:(el.value===''?'':Number(el.value));
+  el.classList.remove('bad');save();
+});
+tbody.addEventListener('click',e=>{
+  const d=e.target.dataset.del;if(d===undefined)return;
+  state.rows.splice(+d,1);save();renderInput();
+});
+function nextName(){
+  const used=new Set(state.rows.map(r=>String(r.n).trim()));
+  for(let i=0;i<26;i++){const c=String.fromCharCode(65+i);if(!used.has(c))return c;}
+  let k=1;while(used.has('P'+k))k++;return 'P'+k;
+}
+document.getElementById('addRow').onclick=()=>{
+  const last=state.rows[state.rows.length-1];
+  state.rows.push({n:nextName(),a:last?Number(last.a)+1||0:0,t:1});save();renderInput();
+  tbody.querySelector('tr:last-child input').focus();
+};
+document.getElementById('clearAll').onclick=()=>{state.rows=[];save();renderInput();document.getElementById('out').style.display='none';};
+document.getElementById('randomize').onclick=()=>{
+  const n=4+Math.floor(Math.random()*3);let a=0;state.rows=[];
+  for(let i=0;i<n;i++){state.rows.push({n:String.fromCharCode(65+i),a,t:1+Math.floor(Math.random()*7)});a+=Math.floor(Math.random()*4);}
+  save();renderInput();run();
+};
+document.getElementById('preset').onchange=e=>{
+  const p=PRESETS[e.target.value];if(!p)return;
+  state.rows=p.rows.map(r=>({n:r[0],a:r[1],t:r[2]}));state.algo=p.algo;if(p.q)state.q=p.q;
+  document.getElementById('quantum').value=state.q;
+  save();renderInput();renderAlgos();run();e.target.value='';
+};
+
+/* ===================== Selector de algoritmo ===================== */
+function renderAlgos(){
+  document.getElementById('algos').innerHTML=Object.entries(ALGOS).map(([k,a])=>
+    `<button class="algo ${state.algo===k?'on':''}" data-algo="${k}"><b>${a.name}</b><span>${a.desc}</span></button>`).join('');
+  document.getElementById('qbox').classList.toggle('show',state.algo==='rr');
+}
+document.getElementById('algos').onclick=e=>{
+  const b=e.target.closest('[data-algo]');if(!b)return;
+  state.algo=b.dataset.algo;save();renderAlgos();
+  if(document.getElementById('out').style.display!=='none')run();
+};
+document.getElementById('quantum').value=state.q;
+document.getElementById('quantum').oninput=e=>{state.q=Number(e.target.value);save();};
+
+/* ===================== Validación ===================== */
+function validate(){
+  const msg=document.getElementById('inMsg');msg.innerHTML='';
+  tbody.querySelectorAll('input').forEach(i=>i.classList.remove('bad'));
+  const errs=[];const names=new Set();
+  if(!state.rows.length)errs.push('Agrega al menos un proceso.');
+  state.rows.forEach((r,i)=>{
+    const n=String(r.n).trim();
+    const mark=k=>tbody.querySelector(`input[data-i="${i}"][data-k="${k}"]`).classList.add('bad');
+    if(!n){errs.push(`Fila ${i+1}: el proceso necesita un nombre.`);mark('n');}
+    else if(names.has(n)){errs.push(`Fila ${i+1}: el nombre "${esc(n)}" está repetido.`);mark('n');}
+    names.add(n);
+    if(r.a===''||!isFinite(r.a)||r.a<0){errs.push(`Fila ${i+1}: el tiempo de llegada debe ser un número ≥ 0.`);mark('a');}
+    if(r.t===''||!isFinite(r.t)||r.t<=0){errs.push(`Fila ${i+1}: t (ráfaga) debe ser un número > 0.`);mark('t');}
+  });
+  if(state.algo==='rr'&&!(state.q>0)){errs.push('El quantum debe ser mayor que 0.');document.getElementById('quantum').classList.add('bad');}
+  else document.getElementById('quantum').classList.remove('bad');
+  if(errs.length){msg.innerHTML=`<div class="msg err">${errs.join('<br>')}</div>`;return null;}
+  return state.rows.map((r,i)=>({n:String(r.n).trim(),a:Number(r.a),t:Number(r.t),i}));
+}
+
+/* ===================== Algoritmos ===================== */
+// Cada simulador devuelve {segs:[{p,s,e}|{idle,s,e}], steps:[{until,html}]}
+function addSeg(segs,p,s,e){
+  const last=segs[segs.length-1];
+  if(last&&!last.idle&&p&&last.p===p&&last.e===s){last.e=e;return;}
+  segs.push(p?{p,s,e}:{idle:true,s,e});
+}
+const byArrival=(x,y)=>x.a-y.a||x.i-y.i;
+
+function simFCFS(ps){
+  const P=ps.map(p=>({...p})).sort(byArrival);const segs=[],steps=[];let time=0;
+  steps.push({until:0,html:`Se ordenan los procesos por <b>tiempo de llegada</b> (el primero que entra es el primero que sale): ${P.map(p=>chip(p)+' <small>('+fmt(p.a)+')</small>').join(' → ')}`});
+  P.forEach((p,k)=>{
+    if(time<p.a){addSeg(segs,null,time,p.a);steps.push({until:p.a,html:`<span class="t">t = ${fmt(time)}</span> → CPU <b>ociosa</b> hasta ${fmt(p.a)}, porque ningún proceso pendiente ha llegado.`});time=p.a;}
+    const s=time,e=rnd(time+p.t);
+    const waiting=P.slice(k+1).filter(q=>q.a<=s);
+    steps.push({until:e,html:`<span class="t">t = ${fmt(s)}</span> → Entra ${chip(p)} (llegó en ${fmt(p.a)}). Cola de espera: ${qList(waiting)}.<br>
+      Se ejecuta completo sin interrupción: <span class="eq">Tfinal = ${fmt(s)} + ${fmt(p.t)} = <b>${fmt(e)}</b></span>`});
+    addSeg(segs,p.n,s,e);time=e;
+  });
+  return {segs,steps};
+}
+
+function simSJF(ps){
+  const P=ps.map(p=>({...p,done:false}));const segs=[],steps=[];let time=0,done=0;
+  while(done<P.length){
+    const avail=P.filter(p=>!p.done&&p.a<=time);
+    if(!avail.length){
+      const next=Math.min(...P.filter(p=>!p.done).map(p=>p.a));
+      addSeg(segs,null,time,next);steps.push({until:next,html:`<span class="t">t = ${fmt(time)}</span> → No hay procesos listos; CPU <b>ociosa</b> hasta ${fmt(next)}.`});time=next;continue;
+    }
+    avail.sort((x,y)=>x.t-y.t||byArrival(x,y));
+    const p=avail[0],s=time,e=rnd(time+p.t);
+    const cand=avail.map(q=>`${chip(q)} t=${fmt(q.t)}`).join(', ');
+    const why=avail.length>1?`Se elige ${chip(p)} por tener el <b>menor t</b>${avail[1].t===p.t?' (empate: gana el que llegó primero)':''}.`:`Es el único proceso listo: ${chip(p)}.`;
+    steps.push({until:e,html:`<span class="t">t = ${fmt(s)}</span> → Procesos que ya llegaron y esperan: ${cand}.<br>${why}
+      Se ejecuta completo (no apropiativo): <span class="eq">Tfinal = ${fmt(s)} + ${fmt(p.t)} = <b>${fmt(e)}</b></span>`});
+    addSeg(segs,p.n,s,e);p.done=true;done++;time=e;
+  }
+  return {segs,steps};
+}
+
+function simSRTF(ps){
+  const P=ps.map(p=>({...p,r:p.t}));const segs=[],steps=[];let time=0,done=0,cur=null;
+  while(done<P.length){
+    const avail=P.filter(p=>p.r>0&&p.a<=time);
+    const arrivedNow=P.filter(p=>p.a===time);
+    if(!avail.length){
+      const next=Math.min(...P.filter(p=>p.r>0).map(p=>p.a));
+      addSeg(segs,null,time,next);steps.push({until:next,html:`<span class="t">t = ${fmt(time)}</span> → No hay procesos listos; CPU <b>ociosa</b> hasta ${fmt(next)}.`});time=next;cur=null;continue;
+    }
+    avail.sort((x,y)=>x.r-y.r||byArrival(x,y));
+    let p=avail[0];
+    if(cur&&cur.r>0&&cur.r===p.r)p=cur; // en empate, el que está ejecutándose continúa
+    const futureArr=P.filter(q=>q.a>time).map(q=>q.a);
+    const nextArr=futureArr.length?Math.min(...futureArr):Infinity;
+    const run=Math.min(p.r,nextArr-time);
+    let html=`<span class="t">t = ${fmt(time)}</span> → `;
+    if(arrivedNow.length)html+=`Llega ${arrivedNow.map(q=>chip(q)+` (t=${fmt(q.t)})`).join(', ')}. `;
+    html+=`Tiempos <b>restantes</b>: ${avail.map(q=>`${chip(q)}=${fmt(q.r)}`).join(', ')}.<br>`;
+    if(cur&&cur.r>0&&cur!==p)html+=`⚠️ Se <b>expulsa</b> ${chip(cur)} (le quedan ${fmt(cur.r)}) porque ${chip(p)} tiene menor tiempo restante (${fmt(p.r)}). `;
+    else if(cur===p)html+=`${chip(p)} <b>continúa</b>, sigue siendo el de menor tiempo restante. `;
+    else html+=`Se elige ${chip(p)} por tener el menor tiempo restante. `;
+    const s=time;time=rnd(time+run);p.r=rnd(p.r-run);
+    html+=`Se ejecuta de ${fmt(s)} a ${fmt(time)} (${fmt(run)} u.)`;
+    if(p.r===0){html+=` y <b>termina en ${fmt(time)}</b>.`;done++;}
+    else html+=`; cuando llega otro proceso en t=${fmt(time)} se vuelve a comparar. Le quedan ${fmt(p.r)}.`;
+    steps.push({until:time,html});addSeg(segs,p.n,s,time);cur=p;
+  }
+  return {segs,steps};
+}
+
+function simRR(ps,q){
+  const S=ps.map(p=>({...p,r:p.t})).sort(byArrival);const segs=[],steps=[];
+  let time=0,done=0,k=0;const queue=[];
+  const admit=up=>{const arr=[];while(k<S.length&&S[k].a<=up){queue.push(S[k]);arr.push(S[k]);k++;}return arr;};
+  const first=admit(0);
+  steps.push({until:0,html:`Quantum <b>q = ${fmt(q)}</b>. Cada proceso usa la CPU como máximo q unidades; si no termina, vuelve al <b>final</b> de la cola. Los procesos que llegan durante un turno entran a la cola <b>antes</b> que el proceso que acaba de ser interrumpido.${first.length?`<br><span class="t">t = 0</span> → Cola inicial: ${qList(queue)}`:''}`});
+  while(done<S.length){
+    if(!queue.length){
+      const next=S[k].a;addSeg(segs,null,time,next);
+      steps.push({until:next,html:`<span class="t">t = ${fmt(time)}</span> → Cola vacía; CPU <b>ociosa</b> hasta ${fmt(next)}.`});
+      time=next;const ar=admit(time);continue;
+    }
+    const before=[...queue];const p=queue.shift();
+    const run=Math.min(q,p.r);const s=time;const rem0=p.r;
+    time=rnd(time+run);p.r=rnd(p.r-run);
+    const newArr=admit(time);
+    let html=`<span class="t">t = ${fmt(s)}</span> → Cola: ${qList(before)}. Se atiende ${chip(p)} (restante ${fmt(rem0)}).<br>
+      Ejecuta <span class="eq">mín(q=${fmt(q)}, ${fmt(rem0)}) = <b>${fmt(run)}</b></span> → de ${fmt(s)} a ${fmt(time)}. `;
+    if(newArr.length)html+=`Mientras tanto llega(n): ${newArr.map(chip).join(' ')} y entra(n) a la cola. `;
+    if(p.r>0){queue.push(p);html+=`${chip(p)} no terminó (le quedan ${fmt(p.r)}) y vuelve al final de la cola.`;}
+    else{done++;html+=`${chip(p)} <b>termina en ${fmt(time)}</b>.`;}
+    html+=` Cola ahora: ${qList(queue)}`;
+    steps.push({until:time,html});addSeg(segs,p.n,s,time);
+  }
+  return {segs,steps};
+}
+
+function simulate(algo,ps,q){
+  const r=algo==='fcfs'?simFCFS(ps):algo==='sjf'?simSJF(ps):algo==='srtf'?simSRTF(ps):simRR(ps,q);
+  const res=ps.map(p=>{
+    const own=r.segs.filter(s=>s.p===p.n);
+    const F=own[own.length-1].e,start=own[0].s;
+    const T=rnd(F-p.a),W=rnd(T-p.t),P=T/p.t;
+    return {...p,F,start,T,W,P,bursts:own.length};
+  });
+  const n=res.length,sum=k=>res.reduce((a,x)=>a+x[k],0);
+  const avg={T:sum('T')/n,W:sum('W')/n,P:sum('P')/n};
+  const total=Math.max(...r.segs.map(s=>s.e));
+  const busy=r.segs.filter(s=>!s.idle).reduce((a,s)=>a+s.e-s.s,0);
+  return {...r,res,avg,total,busy,algo,q};
+}
+
+/* ===================== Render: Gantt ===================== */
+function gantt(sim,cursor){
+  const tot=sim.total||1,cut=cursor===undefined?tot:cursor;
+  const map=Object.fromEntries(sim.res.map(p=>[p.n,p]));
+  const segs=sim.segs.map(s=>{
+    const w=Math.max(0,Math.min(s.e,cut)-s.s);if(w<=0&&cut<tot)return '';
+    const bg=s.idle?'':`background:${COLORS[map[s.p].i%COLORS.length]}`;
+    return `<div class="seg ${s.idle?'idle':''}" style="left:${s.s/tot*100}%;width:${w/tot*100}%;${bg}" title="${s.idle?'Ociosa':esc(s.p)}: ${fmt(s.s)} → ${fmt(s.e)}">${s.idle?'ociosa':esc(s.p)}</div>`;
+  }).join('');
+  const ticks=[...new Set([0,...sim.segs.flatMap(s=>[s.s,s.e])])].sort((a,b)=>a-b);
+  const cur=cursor!==undefined&&cursor<tot?`<div class="cursor" style="left:${cursor/tot*100}%"></div>`:'';
+  return `<div class="gantt-wrap"><div class="gantt">${segs}${cur}</div><div class="axis">${ticks.map(t=>`<span style="left:${t/tot*100}%">${fmt(t)}</span>`).join('')}</div></div>`;
+}
+
+/* ===================== Render: Resultados ===================== */
+function resultsTable(sim){
+  return `<table>
+    <thead><tr><th>Proceso</th><th>Tiempo llegada</th><th>t</th><th>Inicio<small>(1.ª vez en CPU)</small></th><th>Tiempo finalizado</th>
+      <th>T<small>Tfinal − Tllegada</small></th><th>W<small>T − t</small></th><th>P<small>T / t</small></th></tr></thead>
+    <tbody>${sim.res.map(p=>`<tr><td>${chip(p)}</td><td>${fmt(p.a)}</td><td>${fmt(p.t)}</td><td>${fmt(p.start)}</td><td><b>${fmt(p.F)}</b></td>
+      <td>${fmt(p.T)}</td><td>${fmt(p.W)}</td><td>${fmt(p.P)}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td colspan="5">PROMEDIOS</td><td>${fmt(sim.avg.T)}</td><td>${fmt(sim.avg.W)}</td><td>${fmt(sim.avg.P)}</td></tr></tfoot>
+  </table>`;
+}
+function renderResults(sim){
+  const a=ALGOS[sim.algo];
+  document.getElementById('pane-res').innerHTML=`
+    <h2>${a.full}${sim.algo==='rr'?` · q = ${fmt(sim.q)}`:''}</h2>
+    <div class="kpis">
+      <div class="kpi"><div class="l">T promedio (retorno)</div><div class="v">${fmt(sim.avg.T)}</div><div class="f">ΣT / n</div></div>
+      <div class="kpi"><div class="l">W promedio (espera)</div><div class="v">${fmt(sim.avg.W)}</div><div class="f">ΣW / n</div></div>
+      <div class="kpi"><div class="l">P promedio (penalización)</div><div class="v">${fmt(sim.avg.P)}</div><div class="f">ΣP / n</div></div>
+      <div class="kpi"><div class="l">Tiempo total · uso de CPU</div><div class="v">${fmt(sim.total)}</div><div class="f">CPU ocupada ${fmt(sim.busy/sim.total*100)} %</div></div>
+    </div>
+    <h3>Tabla de resultados</h3>${resultsTable(sim)}
+    <h3>Diagrama de Gantt</h3>${gantt(sim)}
+    <p class="note">Orden de ejecución: ${sim.segs.map(s=>s.idle?'<i>ociosa</i>':esc(s.p)).join(' → ')}</p>`;
+}
+
+/* ===================== Render: Procedimiento ===================== */
+let curSim=null,stepIdx=-1,timer=null;
+function renderProcedure(sim){
+  const n=sim.res.length,R=sim.res;
+  const sumExpr=k=>`(${R.map(p=>fmt(p[k])).join(' + ')}) / ${n} = ${fmt(R.reduce((a,p)=>a+p[k],0))} / ${n} = <b>${fmt(sim.avg[k])}</b>`;
+  document.getElementById('pane-proc').innerHTML=`
+    <h2>Procedimiento – ${ALGOS[sim.algo].full}${sim.algo==='rr'?` (q = ${fmt(sim.q)})`:''}</h2>
+    <h3>Paso 1 · Simulación: ¿quién usa la CPU y hasta cuándo?</h3>
+    <div class="player noprint">
+      <button class="btn" id="pFirst" title="Inicio">⏮</button>
+      <button class="btn" id="pPrev" title="Paso anterior">◀</button>
+      <button class="btn pri" id="pPlay">▶ Reproducir</button>
+      <button class="btn" id="pNext" title="Paso siguiente">▶</button>
+      <button class="btn" id="pAll" title="Ver todo">⏭</button>
+      <input type="range" id="pRange" min="0" max="${sim.steps.length-1}" value="${sim.steps.length-1}">
+      <span class="note" id="pLabel"></span>
+    </div>
+    <div id="pGantt"></div>
+    <ol class="steps" id="pSteps">${sim.steps.map((s,i)=>`<li data-s="${i}">${s.html}</li>`).join('')}</ol>
+
+    <h3>Paso 2 · Tiempo finalizado de cada proceso</h3>
+    <p class="note">Es el instante en que el proceso termina su última ráfaga en el diagrama de Gantt.</p>
+    <table class="calc"><thead><tr><th>Proceso</th><th style="text-align:left">Tramos en la CPU</th><th style="text-align:left">Tiempo finalizado</th></tr></thead>
+    <tbody>${R.map(p=>`<tr><td>${chip(p)}</td><td>${sim.segs.filter(s=>s.p===p.n).map(s=>`[${fmt(s.s)} → ${fmt(s.e)}]`).join(' + ')}</td><td class="eq"><b>${fmt(p.F)}</b></td></tr>`).join('')}</tbody></table>
+
+    <h3>Paso 3 · Cálculo de T, W y P por proceso</h3>
+    <table class="calc"><thead><tr><th>Proceso</th><th style="text-align:left">T = Tfinal − Tllegada</th><th style="text-align:left">W = T − t</th><th style="text-align:left">P = T / t</th></tr></thead>
+    <tbody>${R.map(p=>`<tr><td>${chip(p)}</td>
+      <td class="eq">T = ${fmt(p.F)} − ${fmt(p.a)} = <b>${fmt(p.T)}</b></td>
+      <td class="eq">W = ${fmt(p.T)} − ${fmt(p.t)} = <b>${fmt(p.W)}</b></td>
+      <td class="eq">P = ${fmt(p.T)} / ${fmt(p.t)} = <b>${fmt(p.P)}</b></td></tr>`).join('')}</tbody></table>
+
+    <h3>Paso 4 · Promedios (suma y división)</h3>
+    <table class="calc"><tbody>
+      <tr><td><b>T̄</b></td><td class="eq">T̄ = ${sumExpr('T')}</td></tr>
+      <tr><td><b>W̄</b></td><td class="eq">W̄ = ${sumExpr('W')}</td></tr>
+      <tr><td><b>P̄</b></td><td class="eq">P̄ = ${sumExpr('P')}</td></tr>
+    </tbody></table>
+    <h3>Tabla final (como en el cuaderno)</h3>${resultsTable(sim)}
+    <details style="margin-top:14px"><summary>¿Qué significa cada valor?</summary>
+      <ul class="note">
+        <li><b>T (retorno):</b> tiempo total que el proceso estuvo en el sistema, desde que llegó hasta que terminó.</li>
+        <li><b>W (espera):</b> tiempo que estuvo listo pero sin CPU. Nunca puede ser negativo.</li>
+        <li><b>P (penalización):</b> cuántas veces más tardó respecto a lo que necesitaba. P = 1 significa que no esperó nada.</li>
+      </ul></details>`;
+  curSim=sim;setStep(sim.steps.length-1);
+  const pane=document.getElementById('pane-proc');
+  pane.querySelector('#pFirst').onclick=()=>{stop();setStep(0);};
+  pane.querySelector('#pPrev').onclick=()=>{stop();setStep(Math.max(0,stepIdx-1));};
+  pane.querySelector('#pNext').onclick=()=>{stop();setStep(Math.min(sim.steps.length-1,stepIdx+1));};
+  pane.querySelector('#pAll').onclick=()=>{stop();setStep(sim.steps.length-1);};
+  pane.querySelector('#pRange').oninput=e=>{stop();setStep(+e.target.value);};
+  pane.querySelector('#pPlay').onclick=()=>{
+    if(timer){stop();return;}
+    if(stepIdx>=sim.steps.length-1)setStep(0);
+    pane.querySelector('#pPlay').textContent='⏸ Pausa';
+    timer=setInterval(()=>{if(stepIdx>=sim.steps.length-1){stop();return;}setStep(stepIdx+1);},1300);
+  };
+  pane.querySelector('#pSteps').onclick=e=>{const li=e.target.closest('li');if(li){stop();setStep(+li.dataset.s);}};
+}
+function stop(){clearInterval(timer);timer=null;const b=document.getElementById('pPlay');if(b)b.textContent='▶ Reproducir';}
+function setStep(i){
+  stepIdx=i;const sim=curSim,last=i===sim.steps.length-1;
+  const cursor=last?undefined:sim.steps[i].until;
+  document.getElementById('pGantt').innerHTML=gantt(sim,cursor);
+  document.getElementById('pRange').value=i;
+  document.getElementById('pLabel').textContent=`Paso ${i+1} de ${sim.steps.length}${last?' (completo)':` · t = ${fmt(sim.steps[i].until)}`}`;
+  document.querySelectorAll('#pSteps li').forEach((li,k)=>{li.classList.toggle('cur',k===i&&!last);li.classList.toggle('future',k>i);});
+}
+
+/* ===================== Render: Comparación ===================== */
+function renderCompare(ps){
+  const sims=['fcfs','sjf','srtf','rr'].map(k=>simulate(k,ps,state.q>0?state.q:2));
+  const best=k=>Math.min(...sims.map(s=>rnd(s.avg[k])));
+  const cell=(s,k)=>`<td class="${rnd(s.avg[k])===best(k)?'best':''}">${fmt(s.avg[k])}</td>`;
+  const bars=k=>{const mx=Math.max(...sims.map(s=>s.avg[k]))||1;
+    return `<div class="bars">${sims.map(s=>`<div class="bar"><span>${ALGOS[s.algo].name}</span><div class="track"><div class="fill ${rnd(s.avg[k])===best(k)?'ok':''}" style="width:${s.avg[k]/mx*100}%"></div></div><b>${fmt(s.avg[k])}</b></div>`).join('')}</div>`;};
+  document.getElementById('pane-cmp').innerHTML=`
+    <h2>Comparación con los mismos datos</h2>
+    <p class="note">Round Robin usa q = ${fmt(sims[3].q)}. En verde, el mejor valor (más bajo) de cada columna.</p>
+    <table><thead><tr><th>Algoritmo</th><th>T̄ retorno</th><th>W̄ espera</th><th>P̄ penalización</th><th>Tiempo total</th></tr></thead>
+    <tbody>${sims.map(s=>`<tr><td style="text-align:left"><b>${ALGOS[s.algo].full}</b></td>${cell(s,'T')}${cell(s,'W')}${cell(s,'P')}<td>${fmt(s.total)}</td></tr>`).join('')}</tbody></table>
+    <div class="grid2" style="margin-top:16px">
+      <div><h3>Tiempo de espera promedio (W̄)</h3>${bars('W')}</div>
+      <div><h3>Tiempo de retorno promedio (T̄)</h3>${bars('T')}</div>
+    </div>
+    <h3>Diagramas de Gantt</h3>
+    ${sims.map(s=>`<div class="cmp-g"><h4>${ALGOS[s.algo].full}</h4>${gantt(s)}</div>`).join('')}`;
+}
+
+/* ===================== Ejecutar ===================== */
+function run(){
+  stop();
+  const ps=validate();if(!ps)return;
+  const sim=simulate(state.algo,ps,state.q);
+  renderResults(sim);renderProcedure(sim);renderCompare(ps);
+  const out=document.getElementById('out');const wasHidden=out.style.display==='none';
+  out.style.display='block';if(wasHidden)out.scrollIntoView({behavior:'smooth'});
+}
+document.getElementById('run').onclick=run;
+document.querySelector('.tabs').onclick=e=>{
+  const b=e.target.closest('.tab');if(!b)return;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t===b));
+  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='pane-'+b.dataset.pane));
+};
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest('#inTable'))run();});
+
+renderInput();renderAlgos();
+</script>
+</body>
+</html>
